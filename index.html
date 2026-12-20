@@ -1606,6 +1606,19 @@ function raporYapilacaklar(){
     ozet:[['Acil',String(say('Acil'))],['Bu hafta',String(say('Bu hafta'))],['Takip',String(say('Takip'))],['Toplam iş',String(tum.length)]],bolumler:B,
     listeler:[{baslik:'Öncelikler',maddeler:['Acil: bugün ya da yarın yapılmalı (vadesi geçmiş ödeme, daireye işlenmemiş tahsilat, geçmiş ödeme sözü).','Bu hafta: hafta içinde bitirilmeli (Apsiyon kayıt düzeltmeleri, icra adayları, hatırlatmalar).','Takip: sırası gelince yapılmalı (eksik bilgiler, eski malik borçları, mahsup kontrolleri).']}]};
 }
+const daireSira=(a,b)=>{const p=x=>{const m=String(x||'').match(/^([A-ZÇĞİÖŞÜ]+)-?(\d+)/i);return m?[m[1],+m[2]]:[String(x),0]},x=p(a),y=p(b);return x[0].localeCompare(y[0],'tr')||x[1]-y[1]};
+const TUR_SIRA={M:0,K:1,S:2,EM:3,EK:4};
+function raporSakinler(sec){
+  const hepsi=sec==='hepsi', L=D.kayitlar.filter(r=>hepsi||!(r.kod==='EM'||r.kod==='EK')).slice().sort((a,b)=>daireSira(a.daire,b.daire)||(TUR_SIRA[a.kod]??9)-(TUR_SIRA[b.kod]??9)||a.ad.localeCompare(b.ad,'tr'));
+  const bloklar=[...new Set(L.map(r=>r.blok||'Belirsiz'))].sort((a,b)=>a.localeCompare(b,'tr'));
+  const bolumler=bloklar.map(bl=>{const R=L.filter(r=>(r.blok||'Belirsiz')===bl);return {baslik:bl+' ('+new Set(R.map(r=>r.daire)).size+' daire, '+R.length+' kayıt)',
+    kolon:[{ad:'Daire',t:'metin',g:8},{ad:'Ad soyad / unvan',t:'metin',g:34},{ad:'Tür',t:'metin',g:12},{ad:'Telefon',t:'metin',g:15},{ad:'Bakiye',t:'tl',g:14,sabit:1},{ad:'Not',t:'metin',g:17}],
+    satir:R.map(r=>[r.daire,r.ad,kodAd(r.kod),r.tel?'+'+r.tel:'',r.bakiye,[r.icra||ICRAKISI.has(kisiAd(r))?'İcra dosyası var':'',r.bakiye<-0.005?'Fazla ödeme':''].filter(Boolean).join(', ')]),toplam:null}});
+  const say=k=>L.filter(r=>r.kod===k).length;
+  return {baslik:hepsi?'Sakin listesi (eski malik ve kiracılar dahil)':'Sakin listesi',alt:'Bakiye listesi '+(D.tarih||'')+' · daireye göre sıralı · bakiye eksi ise kişi alacaklıdır',
+    ozet:[['Daire',String(new Set(L.map(r=>r.daire)).size)],['Malik',String(say('M'))],['Kiracı',String(say('K'))]].concat(hepsi?[['Eski malik',String(say('EM'))],['Eski kiracı',String(say('EK'))]]:[]).concat([['Telefonu olmayan',String(L.filter(r=>!r.tel).length)]]),
+    bolumler,listeler:[{baslik:'Not',maddeler:["Liste Apsiyon'un bakiye listesindeki kayıtlardan oluşur; Apsiyon'da kaydı olmayan kişi burada görünmez.","Telefonu olmayan kayıtların numarası Apsiyon'da tamamlanmalı; borç bildirimleri bu kişilere gitmiyor."]}]};
+}
 function borcKatlari(){return D?D.kategoriler.map(ad=>({ad,n:D.kayitlar.filter(r=>r.k[ad]&&r.k[ad].kalan>0.005).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n):[]}
 function raporBorcDurumu(sec){
   const katlar=borcKatlari().map(x=>x.ad).filter(a=>!sec||a===sec), bolumler=[], ozet=[];
@@ -1621,6 +1634,7 @@ function raporBorcDurumu(sec){
 }
 const RAPORLAR=[
   {id:'yapilacak',ad:'Yapılması gerekenler',acik:'Tüm verilerden çıkan iş listesi: ödemeler, Apsiyon düzeltmeleri, tahsilat takibi, veri güncelleme. Önceliğe göre; sorumlu ve yapıldı sütunlarıyla.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',yap:raporYapilacaklar},
+  {id:'sakin',ad:'Sakin listesi',acik:'Daireye göre malik ve kiracılar: telefon, bakiye, icra ve fazla ödeme notuyla. Blok blok.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',secim:()=>[['','Güncel sakinler (malik ve kiracı)'],['hepsi','Tüm kayıtlar (eski malik ve kiracılar dahil)']],yap:raporSakinler},
   {id:'borcDurum',ad:'Borç durumu listesi',acik:'Gider kalemine göre borcu olanlar: aidat borcu olanlar, elektrik borcu olanlar gibi. Tek kalem ya da hepsi.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',secim:()=>[['','Tüm kalemler']].concat(borcKatlari().map(x=>[x.ad,baslik(x.ad)+' ('+x.n+')'])),yap:raporBorcDurumu},
   {id:'kurul',ad:'Yönetim kurulu özeti',acik:'Alacak, vade, icra ve sitenin borçları tek sayfada; değerlendirme ve dikkat edilecekler ile.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',yap:raporKurul},
   {id:'alacakYas',ad:'Alacak yaşlandırma',acik:'Sakin borçlarının vadesinden bu yana geçen süreye göre dağılımı, kayıt bazında.',gerek:()=>DET?'':'Bakiye listesiyle aynı günün Detaylı Borç Listesi gerekli',yap:raporAlacakYas},
