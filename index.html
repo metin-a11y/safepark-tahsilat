@@ -156,7 +156,9 @@ td.od{min-width:150px;width:190px}
 #yazdir .rapor table.rt.genis th,#yazdir .rapor table.rt.genis td,#yazdir .rapor table.rt.cokgenis th,#yazdir .rapor table.rt.cokgenis td{padding:3pt 2.5pt}
 #yazdir .rapor table.rt th{white-space:normal;vertical-align:bottom;line-height:1.2}
 #yazdir .rapor table.rt th i{font-style:normal;font-weight:normal;color:#555}
-#yazdir .rapor table.rt td.m{overflow-wrap:anywhere;word-break:break-word}
+#yazdir .rapor table.rt td.m{overflow-wrap:break-word}
+#yazdir .rapor table.rt.sabit{table-layout:fixed}
+#yazdir .rapor table.rt td.bos{border-bottom:0.6pt solid #999}
 #yazdir .rapor table.rt td.nw{white-space:nowrap;overflow-wrap:normal;word-break:normal}
 #yazdir .rapor table.rt.cokgenis td.m:first-child{min-width:30mm}
 #yazdir .rapor table.rt th,#yazdir .rapor table.rt td{border:0;border-bottom:0.6pt solid #D5DBD7;padding:3.5pt 4pt;text-align:left;vertical-align:top}
@@ -1203,7 +1205,7 @@ function borcCiz(){
   const odenmis=bekleyen.filter(f=>faturaBanka(f));
   if(odenmis.length)U.push(`${odenmis.length} açık faturayla aynı tutarda ve aynı firmaya bankadan ödeme çıkmış görünüyor (${tl(odenmis.reduce((a,f)=>a+f.tutar,0),2)}). Büyük olasılıkla ödenmiş ama Apsiyon'da faturayla eşleştirilmemiş; talimata eklemeden önce kontrol edin.`);
   if(BANKAY)TALIMATLAR.filter(t=>!t.iptal&&gunFark(t.tarih)>=3&&gunFark(t.tarih)<=60).forEach(t=>{const r=talimatBanka(t), yok=r.filter(x=>!x).length; if(yok)U.push(`${trTarih(t.tarih)} tarihli talimattaki ${t.kalemler.length} ödemenin ${yok} tanesi bankadan çıkmış görünmüyor.`)});
-  const ibansiz=h.borclu.filter(c=>!c.iban&&!(TEDARIK.get(cariAnahtar(c.ad))||{}).iban);
+  const ibansiz=h.borclu.filter(c=>-c.bakiye>=1&&!c.iban&&!(TEDARIK.get(cariAnahtar(c.ad))||{}).iban);
   if(ibansiz.length)U.push(`Borçlu olunan ${ibansiz.length} carinin IBAN'ı kayıtlı değil. Talimat hazırlarken bir kez girilmesi yeterli; pano saklar.`);
   const hatali=CARIY.veri.cariler.filter(c=>c.ibanHatali); if(hatali.length)U.push(`Apsiyon'da ${hatali.length} carinin IBAN'ı hatalı yazılmış: ${hatali.map(c=>c.ad).slice(0,3).join(', ')}.`);
   KG.forEach(x=>U.push(`${x.c.ad.split(' ').slice(0,3).join(' ')} Apsiyon'da ${tl(x.c.bakiye)} borçlu görünüyor, ancak bu firmadan bankaya ${x.k.n} ödemeyle ${tl(x.k.top)} gelmiş ve "Kasa gelir" olarak işlenmiş (${trTarih(x.k.ilk.slice(0,10))} - ${trTarih(x.k.son.slice(0,10))}). ${x.k.top>=x.c.bakiye-1?'Gerçek alacak görünmüyor; tahsilatlar Apsiyon\'da cariye bağlanmalı.':'Bakiyenin '+tl(Math.min(x.c.bakiye,x.k.top))+' kadarı tahsil edilmiş görünüyor.'}`));
@@ -1545,6 +1547,65 @@ function raporUyumsuz(){
     ozet:bolumler.map(b=>[b.baslik.replace(/\s*\(.*\)$/,''),String(b.satir.length)]),bolumler,listeler:[]};
 }
 
+function raporYapilacaklar(){
+  const ON={Acil:0,'Bu hafta':1,Takip:2}, B=[], kisa=a=>(a||'').split(' ').slice(0,3).join(' ');
+  const bolum=(baslik,satir,not)=>{if(!satir.length)return; satir.sort((a,b)=>ON[a[0]]-ON[b[0]]||(b[4]||0)-(a[4]||0)); B.push({baslik,kolon:[{ad:'Öncelik',t:'metin',g:7},{ad:'Konu',t:'metin',g:14},{ad:'Yapılacak iş',t:'metin',g:31},{ad:'İlgili',t:'metin',g:21},{ad:'Tutar',t:'tl',g:10},{ad:'Sorumlu',t:'metin',g:11},{ad:'Yapıldı',t:'metin',g:6}],satir:satir.map(s=>[...s,'','☐']),toplam:null,not})};
+  const h=CARIY&&GIDERY?borcHesap():null;
+
+  // 1) Sitenin ödemeleri
+  if(h){const S=[], bek=h.acik.filter(f=>!f.talimat&&!faturaBanka(f)), grp=(L,f)=>{const m=new Map();L.forEach(x=>{const o=m.get(x.k)||{ad:x.cari,L:[]};o.L.push(x);m.set(x.k,o)});m.forEach(f)};
+    grp(bek.filter(f=>f.kalanGun!=null&&f.kalanGun<=0),o=>{const en=Math.max(...o.L.map(f=>-f.kalanGun));S.push(['Acil','Vadesi geçmiş ödeme',`${o.L.length} fatura ${en?en+' gün gecikmiş':'bugün ödenmeli'}; ödeme talimatı hazırlanmalı`,o.ad,topla(o.L,f=>f.odenecek)])});
+    grp(bek.filter(f=>f.kalanGun!=null&&f.kalanGun>0&&f.kalanGun<=7),o=>S.push(['Bu hafta','Vadesi yaklaşan ödeme',`${o.L.length} fatura, en yakın vade ${trTarih(isoEkle(isoBugun(),Math.min(...o.L.map(f=>f.kalanGun))))}`,o.ad,topla(o.L,f=>f.odenecek)]));
+    grp(bek.filter(f=>f.kalanGun==null),o=>S.push(['Bu hafta','Vadesi belirsiz fatura','Vade tarihi girilmeli (Tedarikçi ayarları ya da fatura satırı)',o.ad,topla(o.L,f=>f.odenecek)]));
+    h.acik.filter(f=>f.talimat&&gunFark(f.talimat.tarih)>=3).forEach(f=>S.push(['Bu hafta','Talimatı verilmiş, açık fatura',`${trTarih(f.talimat.tarih)} talimatıyla ödendiyse Apsiyon'da kapatılmalı`,f.cari,f.tutar]));
+    if(BANKAY)TALIMATLAR.filter(t=>!t.iptal&&gunFark(t.tarih)>=3&&gunFark(t.tarih)<=60).forEach(t=>{const r=talimatBanka(t);t.kalemler.forEach((k,i)=>{if(!r[i])S.push(['Acil','Talimat bankadan çıkmamış',`${trTarih(t.tarih)} tarihli talimattaki ödeme bankada görünmüyor; bankayla kontrol edilmeli`,k.ad||k.cari||'',k.tutar])})});
+    h.borclu.filter(c=>-c.bakiye>=1&&!c.iban&&!(TEDARIK.get(cariAnahtar(c.ad))||{}).iban).forEach(c=>S.push(['Takip','IBAN eksik','IBAN talimat ekranında bir kez girilmeli',c.ad,-c.bakiye]));
+    CARIY.veri.cariler.filter(c=>c.ibanHatali).forEach(c=>S.push(['Takip','IBAN hatalı',"Apsiyon cari kartındaki IBAN düzeltilmeli",c.ad,null]));
+    bolum('Sitenin ödemeleri',S);
+  }
+
+  // 2) Apsiyon kayıt düzeltmeleri
+  const A=[];
+  if(h){
+    h.eslesmeyen.forEach(f=>A.push(['Bu hafta','Ödeme faturayla eşleşmemiş',f.kurus?'Kuruş farkı kapatılmalı (fatura '+tl(f.tutar,2)+')':`Bankadan ${f.bankaOdendi&&f.bankaOdendi.t?trTarih(f.bankaOdendi.t.slice(0,10))+' tarihinde ':''}ödenmiş; Apsiyon'da faturayla eşleştirilmeli`,f.cari+' · '+(f.aciklama||''),f.kurus&&typeof f.kurus==='number'?f.kurus:f.tutar]));
+    h.avans.forEach(c=>{const k=kasaGeliri(c); A.push(k.n?['Bu hafta','Tahsilat cariye bağlanmamış',`Bankaya gelen ${k.n} ödeme "Kasa gelir" olarak işlenmiş; cari hesaba bağlanmalı`,c.ad,Math.min(c.bakiye,k.top)]:['Takip','Alacaklı görünen cari','Faturası işlenmemiş ödeme ya da avans olabilir; ekstre ile kontrol edilmeli',c.ad,c.bakiye])});
+    h.belirsiz.filter(f=>f.sinif==='acik').forEach(f=>A.push(['Takip','Ödeme durumu boş fatura',"Faturanın ödeme durumu Apsiyon'da işaretlenmeli",f.cari,f.tutar]));
+  }
+  if(D){
+    bekleyenGirisler().forEach(b=>A.push(['Acil','Daireye işlenmemiş tahsilat',`${gunSaat(b.x.t)} bankaya gelen ödeme ilgili daireye işlenmeli`,b.es.length?b.es.map(r=>r.ad+' · '+r.daire).join(', '):(b.x.ac||'').slice(0,60),b.x.tutar]));
+    D.kayitlar.filter(r=>r.bakiye<-0.005&&Object.values(r.k).some(x=>x.kalan>0.005)).forEach(r=>{const bk=Object.entries(r.k).filter(([,x])=>x.kalan>0.005);A.push(['Bu hafta','Kalemler arası mahsup',`Net alacaklı ama ${bk.map(([a])=>baslik(a)).join(', ')} kaleminde borç görünüyor; ödeme doğru kaleme aktarılmalı`,r.ad+' · '+r.daire,topla(bk,([,x])=>x.kalan)])});
+    if(GONY){const ul=Object.entries(GONY.veri.daireler).filter(([,x])=>x.basarisiz).map(([d])=>d); if(ul.length)A.push(['Bu hafta','SMS ulaşmıyor',"Telefon numaraları Apsiyon'da düzeltilmeli",ul.join(', '),null])}
+    const ty=D.kayitlar.filter(r=>r.bakiye>ESIK&&!r.tel&&!r.icra); if(ty.length)A.push(['Takip','Telefon eksik','Borçlu kayıtların telefonu tamamlanmalı',ty.map(r=>r.daire).join(', '),topla(ty,r=>r.bakiye)]);
+  }
+  bolum("Apsiyon'da yapılacak düzeltmeler",A);
+
+  // 3) Tahsilat takibi
+  if(D){const T=[];
+    D.kayitlar.filter(sozGecti).forEach(r=>{const n=(NOTLAR.get(anahtar(r))||[]).find(x=>x.tur==='soz'&&x.soz_tarihi);T.push(['Acil','Ödeme sözü geçti',`${trTarih(n.soz_tarihi)} tarihinde ödeyeceğini söylemişti; aranmalı`,r.ad+' · '+r.daire,r.bakiye])});
+    if(DET){
+      D.kayitlar.filter(r=>!r.icra&&r.bakiye>ESIK&&!icraKisi(r)).map(r=>({r,o:det(r)})).filter(x=>x.o&&x.o.gecmis>=ICOLC.min&&x.o.gun>=ICOLC.gun).forEach(({r,o})=>T.push(['Bu hafta','İcra adayı',`${gunYazi(o.gun)}; yönetim kurulunda icra kararı görüşülmeli`,r.ad+' · '+r.daire,o.gecmis]));
+      const yeni=D.kayitlar.filter(r=>!r.icra&&r.bakiye>ESIK&&!sozGecti(r)).map(r=>({r,o:det(r)})).filter(x=>x.o&&x.o.gecmis>ESIK&&x.o.gun>30&&!(x.o.gecmis>=ICOLC.min&&x.o.gun>=ICOLC.gun));
+      if(yeni.length)T.push(['Bu hafta','Hatırlatma gönderilmeli',`30 günden uzun gecikmesi olan ${yeni.length} kayda hatırlatma gönderilmeli (Alacaklar sekmesi, kayıt listesi)`,yeni.length+' kayıt',topla(yeni,x=>x.o.gecmis)]);
+    }
+    const aday=new Set(T.filter(x=>x[1]==='İcra adayı').map(x=>x[3])), eski=D.kayitlar.filter(r=>(r.kod==='EM'||r.kod==='EK')&&r.bakiye>ESIK&&!r.icra&&!aday.has(r.ad+' · '+r.daire));
+    eski.forEach(r=>T.push(['Takip','Eski malik / kiracı borcu','Artık sitede oturmuyor; yeni adresi ve telefonu bulunup ulaşılmalı',r.ad+' · '+r.daire,r.bakiye]));
+    const fz=D.kayitlar.filter(r=>r.bakiye<=-1&&!Object.values(r.k).some(x=>x.kalan>0.005)), kb=new Map();
+    D.kayitlar.filter(r=>r.bakiye>ESIK).forEach(r=>kb.set(kisiAd(r),(kb.get(kisiAd(r))||[]).concat(r)));
+    fz.forEach(r=>{const d=kb.get(kisiAd(r)); if(d&&d.length)T.push(['Takip','Fazla ödeme, başka dairede borç',`Aynı isimle ${d.map(x=>x.daire).join(', ')} borçlu; aynı kişiyse mahsup değerlendirilmeli (icra dosyası varsa avukata sorulmalı)`,r.ad+' · '+r.daire,-r.bakiye])});
+    bolum('Tahsilat takibi',T,'İcra kararı yönetim kurulunundur; liste yalnızca ölçüte uyan kayıtları gösterir.');
+  }
+
+  // 4) Veri güncelleme
+  const V=[], yas=y=>y?gunFark(new Date(y.yuklenme).toLocaleDateString('sv-SE')):null;
+  [['Bakiye listesi',YUK,1,'Acil'],['Detaylı borç listesi',DETY,1,'Bu hafta'],['Banka hareketleri',BANKAY,3,'Bu hafta'],['Cari hesap listesi',CARIY,7,'Takip'],['Gider faturaları',GIDERY,7,'Takip'],['SMS geçmişi',GONY,30,'Takip']].forEach(([ad,y,sinir,on])=>{const n=yas(y); if(n==null)V.push([on,'Veri yüklenmemiş',`${ad} Apsiyon'dan alınıp panoya yüklenmeli`,ad,null]); else if(n>=sinir)V.push([on,'Veri eski',`${ad} ${n} gün önce yüklendi; güncel hali yüklenmeli`,ad,null])});
+  if(D&&DETY&&!DET)V.push(['Bu hafta','Veri uyumsuz','Detaylı borç listesi bakiye listesiyle aynı gün alınmamış; ikisi aynı gün yüklenmeli','Detaylı borç listesi',null]);
+  bolum('Veri güncelleme',V,'Veriler güncel değilse diğer bölümlerdeki listeler eksik ya da yanlış olabilir.');
+
+  const tum=B.flatMap(b=>b.satir), say=o=>tum.filter(s=>s[0]===o).length;
+  return {baslik:'Yapılması gerekenler',alt:'Panodaki verilerden çıkarılan iş listesi · yapılan işler bir sonraki veri yüklemesinden sonra listeden düşer',
+    ozet:[['Acil',String(say('Acil'))],['Bu hafta',String(say('Bu hafta'))],['Takip',String(say('Takip'))],['Toplam iş',String(tum.length)]],bolumler:B,
+    listeler:[{baslik:'Öncelikler',maddeler:['Acil: bugün ya da yarın yapılmalı (vadesi geçmiş ödeme, daireye işlenmemiş tahsilat, geçmiş ödeme sözü).','Bu hafta: hafta içinde bitirilmeli (Apsiyon kayıt düzeltmeleri, icra adayları, hatırlatmalar).','Takip: sırası gelince yapılmalı (eksik bilgiler, eski malik borçları, mahsup kontrolleri).']}]};
+}
 function borcKatlari(){return D?D.kategoriler.map(ad=>({ad,n:D.kayitlar.filter(r=>r.k[ad]&&r.k[ad].kalan>0.005).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n):[]}
 function raporBorcDurumu(sec){
   const katlar=borcKatlari().map(x=>x.ad).filter(a=>!sec||a===sec), bolumler=[], ozet=[];
@@ -1559,6 +1620,7 @@ function raporBorcDurumu(sec){
     ozet,bolumler,listeler:[]};
 }
 const RAPORLAR=[
+  {id:'yapilacak',ad:'Yapılması gerekenler',acik:'Tüm verilerden çıkan iş listesi: ödemeler, Apsiyon düzeltmeleri, tahsilat takibi, veri güncelleme. Önceliğe göre; sorumlu ve yapıldı sütunlarıyla.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',yap:raporYapilacaklar},
   {id:'borcDurum',ad:'Borç durumu listesi',acik:'Gider kalemine göre borcu olanlar: aidat borcu olanlar, elektrik borcu olanlar gibi. Tek kalem ya da hepsi.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',secim:()=>[['','Tüm kalemler']].concat(borcKatlari().map(x=>[x.ad,baslik(x.ad)+' ('+x.n+')'])),yap:raporBorcDurumu},
   {id:'kurul',ad:'Yönetim kurulu özeti',acik:'Alacak, vade, icra ve sitenin borçları tek sayfada; değerlendirme ve dikkat edilecekler ile.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',yap:raporKurul},
   {id:'alacakYas',ad:'Alacak yaşlandırma',acik:'Sakin borçlarının vadesinden bu yana geçen süreye göre dağılımı, kayıt bazında.',gerek:()=>DET?'':'Bakiye listesiyle aynı günün Detaylı Borç Listesi gerekli',yap:raporAlacakYas},
@@ -1581,11 +1643,11 @@ function bosKolonAt(b){
   b.kolon=f(b.kolon); b.satir=b.satir.map(f); if(b.toplam)b.toplam=f(b.toplam);
 }
 function raporHtml(R){
-  const hucre=(v,t)=>{const x=RF[t](v);return `<td class="${t!=='metin'?'r':/^\d\d\.\d\d\.\d{4}/.test(x)||(x.length<=16&&!/\s/.test(x))?'m nw':'m'}">${esc(x)}</td>`};
+  const hucre=(v,t)=>{const x=RF[t](v);return `<td class="${t!=='metin'?'r':/^\d\d\.\d\d\.\d{4}( \d\d:\d\d)?$/.test(x)||(x.length<=16&&!/\s/.test(x))?'m nw':'m'}">${esc(x)}</td>`};
   return `${antetHtml()}<div class="rbas"><h1>${esc(R.baslik)}</h1><div class="ralt">${esc(R.alt||'')}</div><div class="ralt">Hazırlanma: ${new Date().toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}${BEN?' · '+esc(BEN.ad):''}</div></div>
   ${R.ozet&&R.ozet.length?`<div class="roz">${R.ozet.map(([a,b])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`:''}
   ${(R.listeler||[]).map(l=>`<h2>${esc(l.baslik)}</h2><ul class="rli">${l.maddeler.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`).join('')}
-  ${R.bolumler.map(b=>`<h2>${esc(b.baslik)}</h2>${b.satir.length?`<table class="rt${b.kolon.length>=10?' cokgenis':b.kolon.length>=7?' genis':''}"><thead><tr>${b.kolon.map(k=>`<th class="${k.t==='metin'?'m':'r'}">${esc(k.ad)}${k.t==='tl'?' <i>(TL)</i>':''}</th>`).join('')}</tr></thead><tbody>${b.satir.map(s=>`<tr>${s.map((v,i)=>hucre(v,b.kolon[i].t)).join('')}</tr>`).join('')}</tbody>${b.toplam?`<tfoot><tr>${b.toplam.map((v,i)=>hucre(v,b.kolon[i].t)).join('')}</tr></tfoot>`:''}</table>`:'<p class="ralt">Kayıt yok.</p>'}${b.not?`<p class="rnot">${esc(b.not)}</p>`:''}`).join('')}
+  ${R.bolumler.map(b=>`<h2>${esc(b.baslik)}</h2>${b.satir.length?`<table class="rt${b.kolon.some(k=>k.g)?' sabit':b.kolon.length>=10?' cokgenis':b.kolon.length>=7?' genis':''}">${b.kolon.some(k=>k.g)?`<colgroup>${b.kolon.map(k=>`<col style="width:${k.g}%">`).join('')}</colgroup>`:''}<thead><tr>${b.kolon.map(k=>`<th class="${k.t==='metin'?'m':'r'}">${esc(k.ad)}${k.t==='tl'?' <i>(TL)</i>':''}</th>`).join('')}</tr></thead><tbody>${b.satir.map(s=>`<tr>${s.map((v,i)=>hucre(v,b.kolon[i].t)).join('')}</tr>`).join('')}</tbody>${b.toplam?`<tfoot><tr>${b.toplam.map((v,i)=>hucre(v,b.kolon[i].t)).join('')}</tr></tfoot>`:''}</table>`:'<p class="ralt">Kayıt yok.</p>'}${b.not?`<p class="rnot">${esc(b.not)}</p>`:''}`).join('')}
   <p class="rnot ralt2">Veri: ${esc(veriTarihleri())}. Bu rapor kişisel veri içerir; yalnızca site yönetimi içinde kullanılmalıdır.</p>`;
 }
 function raporAc(id){
