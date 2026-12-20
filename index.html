@@ -554,8 +554,8 @@ details.r>summary:hover{background:#F5F8FC}
     <label>Hitap<input id="tHitap" type="text" maxlength="200"></label>
     <label>Ödemenin çıkacağı hesap (IBAN)<input id="tKaynak" type="text" inputmode="text" autocomplete="off" placeholder="TR.."></label>
     <label>Talimat tarihi<input id="tTarih" type="date"></label>
-    <label>1. imzacı adı soyadı<input id="tImza1" type="text" maxlength="80" autocomplete="off" placeholder="İmza sirkülerindeki ad"></label>
-    <label>2. imzacı adı soyadı<input id="tImza2" type="text" maxlength="80" autocomplete="off" placeholder="İmza sirkülerindeki ad"></label>
+    <label>1. imza yetkilisi<select id="tImza1"></select></label>
+    <label>2. imza yetkilisi<select id="tImza2"></select></label>
   </div>
   <div class="tblw"><table class="tk"><thead><tr><th style="width:26%">Cari</th><th style="width:16%">Tutar (TL)</th><th style="width:28%">IBAN</th><th>Açıklama</th><th></th></tr></thead><tbody id="tSatir"></tbody></table></div>
   <datalist id="cariListe"></datalist>
@@ -1249,7 +1249,7 @@ function talimatCiz(){
   if(!$('tHitap').value&&AYAR){const L=hesaplar(); if(L.length){$('tHitap').value=L[0].hitap||'';$('tKaynak').value=ibanGoster(L[0].iban)}else{$('tHitap').value=AYAR.talimat_hitap;$('tKaynak').value=ibanGoster(AYAR.kaynak_iban)}}
   hesapSecCiz();
   if(!$('tTarih').value)$('tTarih').value=isoBugun();
-  if(AYAR&&!$('tImza1').dataset.dolu){$('tImza1').value=AYAR.imza1_ad||'';$('tImza2').value=AYAR.imza2_ad||'';$('tImza1').dataset.dolu='1'}
+  if(AYAR&&!$('tImza1').dataset.dolu){const Y=imzaYetkilileri();[['tImza1',AYAR.imza1_ad],['tImza2',AYAR.imza2_ad]].forEach(([id,v])=>{const L=v&&!Y.includes(v)?Y.concat(v):Y;$(id).innerHTML='<option value="">Seçin</option>'+L.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('');$(id).value=v&&L.includes(v)?v:''});$('tImza1').dataset.dolu='1'}
   $('tSatir').innerHTML=[...SECILI.entries()].map(([a,s])=>`<tr data-a="${esc(a)}"><td><input type="text" list="cariListe" data-al="cari" id="tc${s.n}" value="${esc(s.cari)}" aria-label="Cari" ${s.evrak?'readonly':''}></td><td><input type="text" inputmode="decimal" data-al="tutar" id="tt${s.n}" value="${paraGir(s.tutar)}" aria-label="Tutar"></td><td><input type="text" class="ib ${s.iban?(ibanGecerli(s.iban)?'good':'bad'):''}" data-al="iban" id="ti${s.n}" value="${esc(ibanGoster(s.iban))}" placeholder="TR.." autocomplete="off" aria-label="IBAN"></td><td><input type="text" data-al="aciklama" id="ta${s.n}" maxlength="200" value="${esc(s.aciklama)}" aria-label="Açıklama"></td><td><button class="lnk" type="button" data-cikar>Çıkar</button></td></tr>`).join('')||'<tr><td colspan="5" class="sub">Henüz satır yok. Yukarıdaki listeden fatura işaretleyin ya da satır ekleyin.</td></tr>';
   toplamYaz();
 }
@@ -1313,7 +1313,8 @@ $('tKaydet').addEventListener('click',async()=>{
   const kalemler=L.map(s=>({cari:s.cari.trim(),cariKod:s.cariKod||'',tutar:Math.round(s.tutar*100)/100,iban:s.iban,aciklama:(s.aciklama||'').trim(),evrak:s.evrak||''}));
   const toplam=Math.round(kalemler.reduce((a,k)=>a+k.tutar,0)*100)/100;
   const i1=$('tImza1').value.replace(/\s+/g,' ').trim(), i2=$('tImza2').value.replace(/\s+/g,' ').trim();
-  if(!i1&&!i2&&!d.dataset.imzaUyari){d.dataset.imzaUyari='1';return hata('İmzacı adları boş. Banka imzaları imza sirküleriyle karşılaştırır; adları yazmanız önerilir. Boş bırakmak için tekrar "Talimatı kaydet ve yazdır"a basın.',$('tImza1'))}
+  if(!i1&&!i2&&!d.dataset.imzaUyari){d.dataset.imzaUyari='1';return hata('İmzacı adları boş. Banka imzaları imza sirküleriyle karşılaştırır; yetkilileri seçmeniz önerilir. Boş bırakmak için tekrar "Talimatı kaydet ve yazdır"a basın.',$('tImza1'))}
+  if(i1&&i1===i2)return hata('İki imza için aynı kişi seçilmiş. 2. imza yetkilisi farklı bir kişi olmalı.',$('tImza2'));
   delete d.dataset.imzaUyari;
   const imzalar=[{ad:i1,unvan:AYAR.imza1||'YÖNETİM KURULU ÜYESİ'},{ad:i2,unvan:AYAR.imza2||'YÖNETİM KURULU ÜYESİ'}];
   const {data,error}=await SB.from('talimatlar').insert({tarih,hitap,kaynak_iban:kaynak,kalemler,toplam,imzalar}).select().single();
@@ -1399,6 +1400,8 @@ document.querySelectorAll('.logoImg').forEach(i=>i.src=LOGO_SAFEPARK);
   const tetik=()=>{if(!calisiyor){calisiyor=true;requestAnimationFrame(adim)}};
   addEventListener('scroll',tetik,{passive:true}); addEventListener('resize',()=>{yerlesim();tetik()}); yerlesim(); tetik();
 })();
+const IMZA_VARS=['HATİCE AVNİOĞLU','ŞEYMA CANTEKİN','HALİT AYDIN'];
+const imzaYetkilileri=()=>AYAR&&Array.isArray(AYAR.imza_yetkilileri)&&AYAR.imza_yetkilileri.length?AYAR.imza_yetkilileri:IMZA_VARS;
 const imzacilar=t=>Array.isArray(t.imzalar)&&t.imzalar.length?t.imzalar:[{ad:AYAR.imza1_ad||'',unvan:AYAR.imza1||'YÖNETİM KURULU ÜYESİ'},{ad:AYAR.imza2_ad||'',unvan:AYAR.imza2||'YÖNETİM KURULU ÜYESİ'}];
 function talimatHtml(t){
   const unvan=AYAR.site_unvan;
