@@ -130,6 +130,35 @@ td.od{min-width:150px;width:190px}
 #sifF input{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;color:var(--ink)}
 #sifF .act{display:flex;gap:8px;flex-wrap:wrap}
 </style>
+<style>
+.rkl{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.rk{display:flex;flex-direction:column;gap:8px;transition:transform .18s,box-shadow .18s}
+.rk:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(20,40,80,.10)}
+.rk h3{margin:0;font:700 17px var(--disp)}
+.rk p{margin:0;color:var(--mute);font-size:14.5px;flex:1}
+.rka{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}
+.rka .btn[disabled]{opacity:.5;cursor:not-allowed}
+#yazdir .rapor{font:9.5pt Arial,Helvetica,sans-serif}
+#yazdir .rapor .rbas{margin-bottom:10pt}
+#yazdir .rapor h1{font:bold 15pt Arial,Helvetica,sans-serif;text-align:left;margin:0 0 3pt;color:#0E3B1E}
+#yazdir .rapor h2{font:bold 11pt Arial,Helvetica,sans-serif;margin:14pt 0 5pt;color:#0E3B1E}
+#yazdir .rapor .ralt{color:#444;font-size:9pt}
+#yazdir .rapor .roz{display:grid;grid-template-columns:repeat(auto-fill,minmax(42mm,1fr));gap:5pt;margin:8pt 0 4pt}
+#yazdir .rapor .roz div{border:0.8pt solid #C9D3CC;border-radius:4pt;padding:5pt 7pt;break-inside:avoid}
+#yazdir .rapor .roz span{display:block;color:#555;font-size:8pt}
+#yazdir .rapor .roz b{font-size:11pt}
+#yazdir .rapor table.rt{width:100%;border-collapse:collapse;font-size:8.5pt}
+#yazdir .rapor table.rt th,#yazdir .rapor table.rt td{border:0;border-bottom:0.6pt solid #D5DBD7;padding:3.5pt 4pt;text-align:left;vertical-align:top}
+#yazdir .rapor table.rt th{background:#EEF3EF;font-weight:bold;border-bottom:1pt solid #0E3B1E}
+#yazdir .rapor table.rt .r{text-align:right;white-space:nowrap}
+#yazdir .rapor table.rt tfoot td{font-weight:bold;border-top:1pt solid #0E3B1E;border-bottom:0}
+#yazdir .rapor table.rt tr{break-inside:avoid}
+#yazdir .rapor thead{display:table-header-group}
+#yazdir .rapor .rli{margin:0;padding-left:14pt}
+#yazdir .rapor .rli li{margin:2pt 0}
+#yazdir .rapor .rnot{color:#444;font-size:8.5pt;margin:4pt 0 0}
+#yazdir .rapor .ralt2{margin-top:14pt;border-top:0.6pt solid #ccc;padding-top:5pt}
+</style>
 <div id="yazdir"></div>
 <style>
 #giris{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
@@ -260,7 +289,7 @@ td.od{min-width:150px;width:190px}
 .kl .ayr{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
 </style>
 <div class="card kl" id="kontrol" hidden></div>
-<div class="sekme" role="tablist" aria-label="Görünüm"><button type="button" role="tab" data-sekme="alacak" aria-selected="true">Alacaklar</button><button type="button" role="tab" data-sekme="borc" aria-selected="false">Sitenin borçları</button></div>
+<div class="sekme" role="tablist" aria-label="Görünüm"><button type="button" role="tab" data-sekme="alacak" aria-selected="true">Alacaklar</button><button type="button" role="tab" data-sekme="borc" aria-selected="false">Sitenin borçları</button><button type="button" role="tab" data-sekme="rapor" aria-selected="false">Raporlar</button></div>
 <div class="gorunum" id="gAlacak">
 
 <style>
@@ -433,6 +462,10 @@ details.r>summary:hover{background:#F5F8FC}
   <button class="btn sec" id="daha" type="button" hidden>Daha fazla göster</button>
 </section>
 
+</div>
+<div class="gorunum" id="gRapor" hidden>
+<section class="card"><h2>Raporlar</h2><div class="sub">Her rapor ekranda açılır, yazdırılabilir ve Excel'e indirilebilir. Raporlar o an yüklü olan veriden hazırlanır.</div><div class="sub" id="rVeri" style="margin-top:6px"></div><div class="sub" id="rDurum" role="status"></div></section>
+<div class="rkl" id="rKartlar"></div>
 </div>
 <div class="gorunum" id="gBorc" hidden>
 <style>
@@ -1362,12 +1395,12 @@ function talimatHtml(t){
 }
 let YAZT=null;
 function yazdir(t){
-  YAZT=t;
+  YAZT=t; YAZR=null;
   $('yazdir').innerHTML=`<div class="ybar"><b>Banka talimatı · ${trTarih(t.tarih)}</b><button class="btn" type="button" data-y="yaz">Yazdır</button><button class="btn sec" type="button" data-y="dosya">Dosya olarak indir</button><button class="btn sec" type="button" data-y="xls">Excel indir</button><button class="btn sec" type="button" data-y="kapat">Kapat</button><span class="not" id="yNot" role="status">Talimat aşağıda. Yazdırma penceresi açılmazsa Ctrl+P'ye basın ya da dosya olarak indirip oradan yazdırın.</span></div><div class="kagit">${talimatHtml(t)}</div>`;
   document.body.classList.add('onizle');
   const b=$('yazdir').querySelector('[data-y=yaz]'); if(b)b.focus();
 }
-function yazKapat(){document.body.classList.remove('onizle');$('yazdir').innerHTML='';YAZT=null}
+function yazKapat(){document.body.classList.remove('onizle');$('yazdir').innerHTML='';YAZT=null;YAZR=null}
 function talimatDosya(t){
   const css='body{font:12pt "Times New Roman",serif;color:#000;margin:16mm}h1{font:bold 13pt "Times New Roman",serif;text-align:center;margin:0 0 18pt}.ust{display:flex;justify-content:space-between;font-weight:bold;margin-bottom:10pt}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:5pt 6pt;text-align:left;vertical-align:top;font-size:11pt}.r{text-align:right;white-space:nowrap}.tp td{font-weight:bold}.cumle{margin:22pt 0 30pt}.unvan{text-align:center;font-weight:bold;margin-bottom:6pt}.imza{display:flex;justify-content:space-around;gap:24pt;text-align:center}.imza .ik{width:62mm}.imza .bos{height:26mm;display:flex;align-items:flex-end;justify-content:center;font-size:8.5pt;color:#555}.imza .cz{border-top:1px solid #000;margin-bottom:4pt}.imza b{display:block;min-height:14pt}.imza span{font-weight:bold;font-size:10.5pt}.antet{display:flex;align-items:center;gap:14pt;border-bottom:1.5pt solid #0E3B1E;padding-bottom:8pt;margin-bottom:14pt}.antet img{height:20mm;width:auto}.antet .ay{border-left:1pt solid #0E3B1E;padding-left:14pt}.antet .un{font:bold 15pt Arial,Helvetica,sans-serif;color:#0E3B1E;letter-spacing:.3pt}.antet .bil{font:9pt Arial,Helvetica,sans-serif;color:#222;margin-top:3pt;line-height:1.45}@page{size:A4 landscape;margin:16mm}@media print{body{margin:0}}';
   const h='<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>SAFEPARK ODEME LISTESI '+trTarih(t.tarih)+'</title><style>'+css+'</style></head><body>'+talimatHtml(t)+'</body></html>';
@@ -1375,24 +1408,184 @@ function talimatDosya(t){
   a.href=u; a.download='SAFEPARK ODEME LISTESI '+trTarih(t.tarih)+'.html'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
 }
 $('yazdir').addEventListener('click',e=>{
-  const b=e.target.closest('[data-y]'); if(!b||!YAZT)return; const n=$('yNot'), y=b.dataset.y;
+  const b=e.target.closest('[data-y]'); if(!b||(!YAZT&&!YAZR))return; const n=$('yNot'), y=b.dataset.y;
   if(y==='kapat')return yazKapat();
   if(y==='yaz'){try{window.print()}catch(x){} n.textContent="Yazdırma penceresi açılmadıysa Ctrl+P'ye basın ya da \"Dosya olarak indir\" ile indirip açın ve oradan yazdırın.";return}
   if(y==='dosya'){try{talimatDosya(YAZT);n.textContent='Dosya indirildi. İndirilenler klasöründen açıp Ctrl+P ile yazdırabilirsiniz.'}catch(x){n.textContent='Dosya indirilemedi: '+x.message}return}
-  if(y==='xls'){if(typeof XLSX==='undefined'){n.textContent='Excel bileşeni yüklenemedi (internet bağlantısını kontrol edin). "Dosya olarak indir" seçeneğini kullanın.';return} try{excelIndir(YAZT);n.textContent='Excel dosyası indirildi.'}catch(x){n.textContent='Excel indirilemedi: '+x.message}}
+  if(y==='xls'){if(typeof XLSX==='undefined'){n.textContent='Excel bileşeni yüklenemedi (internet bağlantısını kontrol edin). "Dosya olarak indir" seçeneğini kullanın.';return} try{if(YAZR)raporExcel(YAZR);else excelIndir(YAZT);n.textContent='Excel dosyası indirildi.'}catch(x){n.textContent='Excel indirilemedi: '+x.message}}
 });
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('onizle'))yazKapat()});
 function excelIndir(t){
   const unvan=AYAR.site_unvan, a=[[null,null,t.hitap],[unvan.split(' ')[0],null,null,null,trTarih(t.tarih)],[],[],['Cari Kod','Cari','Bakiye','İBAN','AÇIKLAMA'],...talimatSatirlari(t),[null,'TOPLAM',+t.toplam,ibanGoster(t.kaynak_iban),unvan],[],[],[ibanGoster(t.kaynak_iban)+' nolu hesaptan yatırılmasını talep ederiz'],[],[],[],[null,null,null,unvan],[],[],[],[null,'Kaşe / İmza',null,null,'Kaşe / İmza'],[],[],[null,imzacilar(t)[0].ad,null,null,(imzacilar(t)[1]||{}).ad||''],[null,imzacilar(t)[0].unvan,null,null,(imzacilar(t)[1]||{}).unvan||'']];
   const ws=XLSX.utils.aoa_to_sheet(a); ws['!cols']=[{wch:10},{wch:52},{wch:18},{wch:36},{wch:60}]; ws['!merges']=[{s:{r:0,c:2},e:{r:0,c:4}}];
-  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Talimat'); XLSX.writeFile(wb,'SAFEPARK ODEME LISTESI '+trTarih(t.tarih)+'.xlsx');
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Talimat'); xlsxKaydet(wb,'SAFEPARK ODEME LISTESI '+trTarih(t.tarih)+'.xlsx');
 }
+
+// ================= Raporlar =================
+// Her rapor: {baslik, alt, ozet:[[etiket, değer(metin)]], bolumler:[{baslik, kolon:[{ad,t}], satir:[[...]], toplam, not}], listeler:[{baslik, maddeler}]}
+// Kolon türü t: 'tl' (para), 'sayi', 'yuzde', 'metin'. Ekranda biçimli, Excel'de sayı olarak yazılır.
+const RF={tl:v=>v==null||v===''?'':tl(+v,2), sayi:v=>v==null||v===''?'':String(v), yuzde:v=>v==null||v===''?'':pct(+v), metin:v=>v==null?'':String(v)};
+const YAS_AD=['Vadesi gelmemiş','1-30 gün','31-60 gün','61-90 gün','91-180 gün','181-365 gün','1 yıldan eski','2024 öncesi devir'];
+const yasDilim=g=>g>=9999?7:g<=0?0:g<=30?1:g<=60?2:g<=90?3:g<=180?4:g<=365?5:6;
+const topla=(L,f)=>L.reduce((a,x)=>a+(+f(x)||0),0);
+const veriTarihleri=()=>[YUK&&'Bakiye listesi '+(D&&D.tarih||''), DET&&DETY&&'Detaylı borç listesi '+DETY.veri.tarih, CARIY&&'Cari hesap listesi '+(CARIY.veri.tarih||''), GIDERY&&'Gider faturaları '+zaman(GIDERY.yuklenme), BANKAY&&'Banka hareketleri '+BANKAY.veri.donem].filter(Boolean).join(' · ');
+
+function raporKurul(){
+  const K=D.kayitlar, borclu=K.filter(r=>r.bakiye>ESIK), icra=borclu.filter(r=>r.icra), fazla=K.filter(r=>r.bakiye<-0.005);
+  let borc=0,od=0; K.forEach(r=>Object.values(r.k).forEach(c=>{borc+=c.borc||0;od+=c.odenen||0}));
+  const top=topla(borclu,r=>r.bakiye), it=topla(icra,r=>r.bakiye);
+  const ozet=[['Toplam alacak',tl(top)],['Borçlu kayıt',String(borclu.length)],['Tahsilat oranı',D.detayli&&borc>0?pct(od/borc*100):'—'],['İcradaki tutar',tl(it)+' ('+icra.length+' kayıt)'],['Fazla ödeme',tl(-topla(fazla,r=>r.bakiye))]];
+  if(DET){let g=0,gl=0,tz=0;DET.forEach(o=>{g+=o.gecmis;gl+=o.gelmemis;tz+=o.taz||0}); ozet.push(['Vadesi geçmiş alacak',tl(g)],['Vadesi gelmemiş',tl(gl)],['Gecikme tazminatı (Apsiyon)',tl(tz)])}
+  const h=borcHesap(), bolumler=[], listeler=[];
+  if(h){const bek=h.acik.filter(f=>!f.talimat), gec=bek.filter(f=>f.kalanGun!=null&&f.kalanGun<0), yak=bek.filter(f=>f.kalanGun!=null&&f.kalanGun>=0&&f.kalanGun<=7);
+    ozet.push(['Sitenin borcu',tl(topla(h.borclu,c=>-c.bakiye))],['Vadesi geçmiş fatura',tl(topla(gec,f=>f.odenecek))+' ('+gec.length+')'],['7 gün içinde ödenecek',tl(topla(yak,f=>f.odenecek))])}
+  const ilk=borclu.filter(r=>!r.icra).sort((a,b)=>b.bakiye-a.bakiye).slice(0,10);
+  bolumler.push({baslik:'En büyük 10 borçlu (icra hariç)',kolon:[{ad:'Malik',t:'metin'},{ad:'Daire',t:'metin'},{ad:'Bakiye',t:'tl'},{ad:'Vadesi geçmiş',t:'tl'},{ad:'En eski gecikme',t:'metin'}],
+    satir:ilk.map(r=>{const o=det(r);return [r.ad,r.daire,r.bakiye,o?o.gecmis:null,o&&o.gecmis>ESIK?gunYazi(o.gun):'']}),toplam:['Toplam','',topla(ilk,r=>r.bakiye),DET?topla(ilk,r=>(det(r)||{}).gecmis||0):null,'']});
+  if(h){const L=h.borclu.slice(0,8);
+    bolumler.push({baslik:'Sitenin en büyük borçları',kolon:[{ad:'Cari',t:'metin'},{ad:'Kalan borç',t:'tl'},{ad:'Açık fatura',t:'sayi'},{ad:'En eski açık fatura',t:'metin'}],
+      satir:L.map(c=>{const k=cariAnahtar(c.ad),A=h.acik.filter(f=>f.k===k).sort((a,b)=>(a.tarih||'').localeCompare(b.tarih||''));return [c.ad,-c.bakiye,A.length,A.length?trTarih(A[0].tarih):'']}),toplam:['Toplam',topla(L,c=>-c.bakiye),null,'']});
+    borcCiz(); const u=[...document.querySelectorAll('#bUyari li')].map(x=>x.textContent).filter(x=>x&&!/Dikkat gerektiren bir durum yok/.test(x)); if(u.length)listeler.push({baslik:'Sitenin borçlarında dikkat edilecekler',maddeler:u})}
+  const y=[...document.querySelectorAll('#yorumL li')].map(x=>x.textContent).filter(Boolean); if(y.length)listeler.unshift({baslik:'Alacaklar: değerlendirme',maddeler:y});
+  return {baslik:'Yönetim kurulu özeti',alt:'Alacak, vade ve sitenin borçlarının özet görünümü',ozet,bolumler,listeler};
+}
+
+function raporAlacakYas(){
+  const satir=[], T=Array(8).fill(0);
+  D.kayitlar.filter(r=>!r.icra&&r.bakiye>ESIK).forEach(r=>{const o=det(r); if(!o)return; const b=Array(8).fill(0);
+    o.satir.forEach(x=>{if(x.kalan>0)b[yasDilim(x._gun)]+=x.kalan});
+    const ham=b.slice(1).reduce((a,v)=>a+v,0); if(ham>0&&o.gecmis<ham-0.5){const k=o.gecmis/ham;for(let i=1;i<8;i++)b[i]*=k}
+    if(b.reduce((a,v)=>a+v,0)<=ESIK)return; b.forEach((v,i)=>T[i]+=v);
+    satir.push([r.ad,r.daire,...b.map(v=>v>0.005?Math.round(v*100)/100:null),o.gecmis,o.taz||0])});
+  satir.sort((a,b)=>b[10]-a[10]);
+  const gecT=T.slice(1).reduce((a,v)=>a+v,0);
+  return {baslik:'Alacak yaşlandırma',alt:'Detaylı Borç Listesi '+DETY.veri.tarih+' · icra kayıtları hariç · her borç kalemi son ödeme tarihinden bugüne geçen süreye göre',
+    ozet:YAS_AD.map((a,i)=>[a,tl(T[i])]).concat([['Vadesi geçmiş toplam',tl(gecT)]]),
+    bolumler:[{baslik:'Kayıt bazında dağılım',kolon:[{ad:'Malik',t:'metin'},{ad:'Daire',t:'metin'},...YAS_AD.map(a=>({ad:a,t:'tl'})),{ad:'Vadesi geçmiş',t:'tl'},{ad:'Gecikme tazminatı',t:'tl'}],
+      satir,toplam:['Toplam',String(satir.length)+' kayıt',...T,gecT,topla(satir,s=>s[11])],not:'"2024 öncesi devir" kalemlerinin vade tarihi raporda yoktur. Başka kalemde fazla ödemesi olan kayıtlarda vadesi geçmiş tutar net bakiyeyle sınırlanmıştır.'}],listeler:[]};
+}
+
+function raporBorcYas(){
+  const h=borcHesap(), D2=['Vadesi gelmemiş','1-30 gün gecikmiş','31-60 gün','61-90 gün','90 günden fazla','Vade yok'], m=new Map(), T=Array(6).fill(0);
+  h.acik.forEach(f=>{const v=f.odenecek||0; if(v<=0.005)return; const g=f.kalanGun==null?null:-f.kalanGun, i=g==null?5:g<=0?0:g<=30?1:g<=60?2:g<=90?3:4;
+    const o=m.get(f.k)||{ad:f.cari,b:Array(6).fill(0),n:0,tal:0}; o.b[i]+=v; o.n++; if(f.talimat)o.tal+=v; m.set(f.k,o); T[i]+=v});
+  const satir=[...m.values()].map(o=>[o.ad,o.n,...o.b.map(v=>v>0.005?v:null),o.b.reduce((a,v)=>a+v,0),o.tal||null]).sort((a,b)=>b[8]-a[8]);
+  const top=T.reduce((a,v)=>a+v,0);
+  return {baslik:'Borç yaşlandırma',alt:'Sitenin tedarikçilere açık faturaları · vade, fatura tarihine tedarikçinin vade süresi eklenerek ya da elle girilen tarihle',
+    ozet:D2.map((a,i)=>[a,tl(T[i])]).filter((x,i)=>i<5||T[5]>0).concat([['Toplam ödenecek',tl(top)]]),
+    bolumler:[{baslik:'Cari bazında dağılım',kolon:[{ad:'Cari',t:'metin'},{ad:'Açık fatura',t:'sayi'},...D2.map(a=>({ad:a,t:'tl'})),{ad:'Toplam',t:'tl'},{ad:'Talimatı verilmiş',t:'tl'}],
+      satir,toplam:['Toplam',topla(satir,s=>s[1]),...T,top,topla(satir,s=>s[9])],not:h.eslesmeyen.length?h.eslesmeyen.length+' fatura bankadan ödendiği halde Apsiyon\'da açık göründüğü için bu rapora alınmadı (Kayıt uyumsuzlukları raporunda).':''}],listeler:[]};
+}
+
+function raporTahsilat(){
+  const K=D.kayitlar, kat=D.kategoriler.map(ad=>{let b=0,o=0,k=0,c=0;K.forEach(r=>{const x=r.k[ad];if(!x)return;b+=x.borc||0;o+=x.odenen||0;if(x.kalan>0.005){k+=x.kalan;c++}});return [baslik(ad),D.detayli?b:null,D.detayli?o:null,k,c,D.detayli&&b>0?o/b*100:null]}).filter(x=>(x[1]||0)>0.5||x[3]>0.5).sort((a,b)=>b[3]-a[3]);
+  const borclu=K.filter(r=>r.bakiye>ESIK), bl=grup(borclu,r=>r.blok||'Belirsiz').map(x=>[x.n,x.c,x.v]);
+  const tb=topla(kat,x=>x[1]), to=topla(kat,x=>x[2]);
+  return {baslik:'Tahsilat özeti',alt:'Dönem '+(D.donem||'')+(D.detayli?'':' · tahakkuk ve tahsilat için Devir ve Tazminat Detaylı rapor gerekir'),
+    ozet:[['Tahakkuk',D.detayli?tl(tb):'—'],['Tahsil edilen',D.detayli?tl(to):'—'],['Tahsilat oranı',D.detayli&&tb>0?pct(to/tb*100):'—'],['Kalan alacak',tl(topla(borclu,r=>r.bakiye))]],
+    bolumler:[{baslik:'Gider kalemine göre',kolon:[{ad:'Gider kalemi',t:'metin'},{ad:'Tahakkuk',t:'tl'},{ad:'Tahsil edilen',t:'tl'},{ad:'Kalan',t:'tl'},{ad:'Borçlu kayıt',t:'sayi'},{ad:'Tahsilat oranı',t:'yuzde'}],satir:kat,toplam:['Toplam',D.detayli?tb:null,D.detayli?to:null,topla(kat,x=>x[3]),null,D.detayli&&tb>0?to/tb*100:null]},
+      {baslik:'Bloğa göre kalan alacak',kolon:[{ad:'Blok',t:'metin'},{ad:'Borçlu kayıt',t:'sayi'},{ad:'Kalan',t:'tl'}],satir:bl,toplam:['Toplam',topla(bl,x=>x[1]),topla(bl,x=>x[2])]}],listeler:[]};
+}
+
+function raporIcra(){
+  const L=D.kayitlar.filter(r=>!r.icra&&r.bakiye>ESIK&&!icraKisi(r)).map(r=>({r,o:det(r)})).filter(x=>x.o&&x.o.gecmis>=ICOLC.min&&x.o.gun>=ICOLC.gun).sort((a,b)=>b.o.gecmis-a.o.gecmis);
+  const satir=L.map(({r,o})=>{const g=gonderim(r), soz=(NOTLAR.get(anahtar(r))||[]).find(x=>x.tur==='soz'&&x.soz_tarihi), n=sonNot(r);
+    return [r.ad,r.daire,r.tel?'+'+r.tel:'',o.gecmis,gunYazi(o.gun),o.taz||0,g?g.borc||0:null,soz?'Söz '+trTarih(soz.soz_tarihi)+(soz.soz_tarihi<isoBugun()?' (geçti)':''):(n?(TUR[n.tur]||'Not')+(n.metin?': '+n.metin.slice(0,60):''):'')]});
+  return {baslik:'İcra adayları',alt:`Ölçüt: vadesi geçmiş borç en az ${tl(ICOLC.min)}, en eski gecikme en az ${ICOLC.gun} gün · icra dosyası olan kişiler hariç`,
+    ozet:[['Borçlu',String(L.length)],['Vadesi geçmiş',tl(topla(L,x=>x.o.gecmis))],['Gecikme tazminatı',tl(topla(L,x=>x.o.taz||0))]],
+    bolumler:[{baslik:'Liste',kolon:[{ad:'Malik',t:'metin'},{ad:'Daire',t:'metin'},{ad:'Telefon',t:'metin'},{ad:'Vadesi geçmiş',t:'tl'},{ad:'En eski gecikme',t:'metin'},{ad:'Gecikme tazminatı',t:'tl'},{ad:'Borç SMS\'i',t:'sayi'},{ad:'Not',t:'metin'}],satir,
+      toplam:['Toplam','','',topla(L,x=>x.o.gecmis),'',topla(L,x=>x.o.taz||0),null,''],not:'Liste karar değildir; icra kararı yönetim kurulunun ve avukatın. Gecikme tazminatı Apsiyon\'un hesabıdır (KMK m.20, aylık %5).'}],listeler:[]};
+}
+
+function raporFazla(){
+  const L=D.kayitlar.filter(r=>r.bakiye<-0.005).sort((a,b)=>a.bakiye-b.bakiye);
+  const satir=L.map(r=>[r.ad,r.daire,r.blok,-r.bakiye,r.icra||ICRAKISI.has(kisiAd(r))?'Var':'']);
+  return {baslik:'Fazla ödemeler',alt:'Net alacaklı kayıtlar · bilgi amaçlıdır, iade ya da mahsup kararı değildir',
+    ozet:[['Kayıt',String(L.length)],['Toplam fazla ödeme',tl(topla(satir,s=>s[3]))]],
+    bolumler:[{baslik:'Liste',kolon:[{ad:'Malik',t:'metin'},{ad:'Daire',t:'metin'},{ad:'Blok',t:'metin'},{ad:'Fazla ödeme',t:'tl'},{ad:'İcra dosyası',t:'metin'}],satir,toplam:['Toplam','','',topla(satir,s=>s[3]),''],
+      not:'İcra dosyası olan kişilere iade yapılmaz; mahsup için avukattan teyit alınmalıdır. İade kararı yönetim kurulunundur.'}],listeler:[]};
+}
+
+function raporCariler(){
+  const h=borcHesap(), satir=h.borclu.map(c=>{const k=cariAnahtar(c.ad),A=h.acik.filter(f=>f.k===k).sort((a,b)=>(a.tarih||'').localeCompare(b.tarih||'')),gec=A.filter(f=>f.kalanGun!=null&&f.kalanGun<0);
+    return [c.ad,c.alacak,c.borc,-c.bakiye,A.length,A.length?trTarih(A[0].tarih):'',topla(gec,f=>f.odenecek)||null]});
+  return {baslik:'Tedarikçi borçları',alt:'Sitenin borçlu olduğu cariler · Cari Hesap Listesi '+(CARIY.veri.tarih||''),
+    ozet:[['Cari',String(satir.length)],['Toplam borç',tl(topla(satir,s=>s[3]))],['Vadesi geçmiş',tl(topla(satir,s=>s[6]))]],
+    bolumler:[{baslik:'Liste',kolon:[{ad:'Cari',t:'metin'},{ad:'Kesilen fatura',t:'tl'},{ad:'Ödenen',t:'tl'},{ad:'Kalan borç',t:'tl'},{ad:'Açık fatura',t:'sayi'},{ad:'En eski açık fatura',t:'metin'},{ad:'Vadesi geçmiş',t:'tl'}],satir,
+      toplam:['Toplam',topla(satir,s=>s[1]),topla(satir,s=>s[2]),topla(satir,s=>s[3]),topla(satir,s=>s[4]),'',topla(satir,s=>s[6])]}],listeler:[]};
+}
+
+function raporUyumsuz(){
+  const h=borcHesap(), bolumler=[];
+  if(h){
+    bolumler.push({baslik:'Ödenmiş, Apsiyon\'da eşleşmemiş faturalar',kolon:[{ad:'Cari',t:'metin'},{ad:'Açıklama',t:'metin'},{ad:'Fatura tarihi',t:'metin'},{ad:'Tutar',t:'tl'},{ad:'Bankadan ödeme',t:'metin'}],
+      satir:h.eslesmeyen.map(f=>[f.cari,f.aciklama+(f.kurus?' (kuruş farkı)':''),trTarih(f.tarih),f.tutar,f.bankaOdendi&&f.bankaOdendi.t?gunSaat(f.bankaOdendi.t):'bulunamadı']),toplam:['Toplam','','',topla(h.eslesmeyen,f=>f.tutar),''],not:'Apsiyon\'da ödeme faturayla eşleştirilince kapanır.'});
+    bolumler.push({baslik:'Alacaklı görünen cariler',kolon:[{ad:'Cari',t:'metin'},{ad:'Apsiyon bakiyesi',t:'tl'},{ad:'Bankaya gelen, cariye işlenmemiş',t:'tl'},{ad:'Durum',t:'metin'}],
+      satir:h.avans.map(c=>{const k=kasaGeliri(c);return [c.ad,c.bakiye,k.n?k.top:null,k.n?(k.top>=c.bakiye-1?'Gerçek alacak değil':'Kısmen tahsil edilmiş'):'İncelenmeli']}),toplam:['Toplam',topla(h.avans,c=>c.bakiye),null,'']});
+    const bos=h.belirsiz.filter(f=>f.sinif==='acik');
+    if(bos.length)bolumler.push({baslik:'Ödeme durumu boş, açık sayılan faturalar',kolon:[{ad:'Cari',t:'metin'},{ad:'Fatura tarihi',t:'metin'},{ad:'Tutar',t:'tl'}],satir:bos.map(f=>[f.cari,trTarih(f.tarih),f.tutar]),toplam:['Toplam','',topla(bos,f=>f.tutar)]});
+  }
+  if(D){const L=bekleyenGirisler();
+    bolumler.push({baslik:'Bankaya gelmiş, daireye işlenmemiş ödemeler (son 10 gün)',kolon:[{ad:'Tarih',t:'metin'},{ad:'Açıklama',t:'metin'},{ad:'Tutar',t:'tl'},{ad:'Eşleşen kayıt',t:'metin'}],
+      satir:L.map(b=>[gunSaat(b.x.t),b.x.ac,b.x.tutar,b.es.map(r=>r.ad+' · '+r.daire).join(', ')]),toplam:['Toplam','',topla(L,b=>b.x.tutar),'']});}
+  return {baslik:'Kayıt uyumsuzlukları',alt:'Apsiyon kayıtları ile banka hareketleri arasında tutmayanlar · '+(BANKAY?'Banka hareketleri '+BANKAY.veri.donem:'banka verisi yok'),
+    ozet:bolumler.map(b=>[b.baslik.replace(/\s*\(.*\)$/,''),String(b.satir.length)]),bolumler,listeler:[]};
+}
+
+const RAPORLAR=[
+  {id:'kurul',ad:'Yönetim kurulu özeti',acik:'Alacak, vade, icra ve sitenin borçları tek sayfada; değerlendirme ve dikkat edilecekler ile.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',yap:raporKurul},
+  {id:'alacakYas',ad:'Alacak yaşlandırma',acik:'Sakin borçlarının vadesinden bu yana geçen süreye göre dağılımı, kayıt bazında.',gerek:()=>DET?'':'Bakiye listesiyle aynı günün Detaylı Borç Listesi gerekli',yap:raporAlacakYas},
+  {id:'borcYas',ad:'Borç yaşlandırma',acik:'Sitenin tedarikçilere açık faturalarının vadeye göre dağılımı, cari bazında.',gerek:()=>CARIY&&GIDERY?'':'Cari hesap listesi ve gider faturaları gerekli',yap:raporBorcYas},
+  {id:'tahsilat',ad:'Tahsilat özeti',acik:'Gider kalemi ve blok bazında tahakkuk, tahsilat ve kalan alacak.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',yap:raporTahsilat},
+  {id:'icra',ad:'İcra adayları',acik:'İcra dosyası olmayan, Alacaklar sekmesindeki ölçütlere uyan borçlular.',gerek:()=>DET?'':'Bakiye listesiyle aynı günün Detaylı Borç Listesi gerekli',yap:raporIcra},
+  {id:'fazla',ad:'Fazla ödemeler',acik:'Net alacaklı kayıtlar ve icra dosyası olanlar.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',yap:raporFazla},
+  {id:'cariler',ad:'Tedarikçi borçları',acik:'Sitenin borçlu olduğu cariler: fatura, ödenen, kalan ve en eski açık fatura.',gerek:()=>CARIY&&GIDERY?'':'Cari hesap listesi ve gider faturaları gerekli',yap:raporCariler},
+  {id:'uyumsuz',ad:'Kayıt uyumsuzlukları',acik:'Ödenmiş ama eşleşmemiş faturalar, alacaklı görünen cariler, daireye işlenmemiş banka ödemeleri.',gerek:()=>CARIY&&GIDERY&&BANKAY?'':'Cari, gider ve banka hareketleri gerekli',yap:raporUyumsuz}
+];
+
+let YAZR=null;
+function raporKartCiz(){
+  $('rKartlar').innerHTML=RAPORLAR.map((r,i)=>{const g=r.gerek();return `<div class="card rk rise" style="animation-delay:${i*40}ms"><h3>${esc(r.ad)}</h3><p>${esc(r.acik)}</p><div class="rka">${g?`<span class="chip warn">${esc(g)}</span>`:'<span class="chip ok">Hazır</span>'}<button class="btn${g?' sec':''}" type="button" data-rapor="${r.id}" ${g?'disabled':''}>Raporu aç</button></div></div>`}).join('');
+  $('rVeri').textContent=veriTarihleri()||'Henüz veri yüklenmemiş.';
+}
+function raporHtml(R){
+  const hucre=(v,t)=>`<td class="${t==='metin'?'':'r'}">${esc(RF[t](v))}</td>`;
+  return `${antetHtml()}<div class="rbas"><h1>${esc(R.baslik)}</h1><div class="ralt">${esc(R.alt||'')}</div><div class="ralt">Hazırlanma: ${new Date().toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}${BEN?' · '+esc(BEN.ad):''}</div></div>
+  ${R.ozet&&R.ozet.length?`<div class="roz">${R.ozet.map(([a,b])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`:''}
+  ${(R.listeler||[]).map(l=>`<h2>${esc(l.baslik)}</h2><ul class="rli">${l.maddeler.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`).join('')}
+  ${R.bolumler.map(b=>`<h2>${esc(b.baslik)}</h2>${b.satir.length?`<table class="rt"><thead><tr>${b.kolon.map(k=>`<th class="${k.t==='metin'?'':'r'}">${esc(k.ad)}</th>`).join('')}</tr></thead><tbody>${b.satir.map(s=>`<tr>${s.map((v,i)=>hucre(v,b.kolon[i].t)).join('')}</tr>`).join('')}</tbody>${b.toplam?`<tfoot><tr>${b.toplam.map((v,i)=>hucre(v,b.kolon[i].t)).join('')}</tr></tfoot>`:''}</table>`:'<p class="ralt">Kayıt yok.</p>'}${b.not?`<p class="rnot">${esc(b.not)}</p>`:''}`).join('')}
+  <p class="rnot ralt2">Veri: ${esc(veriTarihleri())}. Bu rapor kişisel veri içerir; yalnızca site yönetimi içinde kullanılmalıdır.</p>`;
+}
+function raporAc(id){
+  const r=RAPORLAR.find(x=>x.id===id); if(!r||r.gerek())return;
+  let R; try{R=r.yap()}catch(e){$('rDurum').textContent='Rapor hazırlanamadı: '+e.message;return}
+  YAZR=R; YAZT=null;
+  $('yazdir').innerHTML=`<div class="ybar"><b>${esc(R.baslik)}</b><button class="btn" type="button" data-y="yaz">Yazdır</button><button class="btn sec" type="button" data-y="xls">Excel indir</button><button class="btn sec" type="button" data-y="kapat">Kapat</button><span class="not" id="yNot" role="status">Rapor aşağıda. Yazdırma penceresi açılmazsa Ctrl+P'ye basın.</span></div><div class="kagit rapor">${raporHtml(R)}</div>`;
+  document.body.classList.add('onizle'); const b=$('yazdir').querySelector('[data-y=yaz]'); if(b)b.focus();
+}
+function xlsxKaydet(wb,ad){const u=URL.createObjectURL(new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),a=document.createElement('a');a.href=u;a.download=ad.replace(/[çğıİöşüÇĞÖŞÜ]/g,c=>({ç:'c',ğ:'g',ı:'i',İ:'I',ö:'o',ş:'s',ü:'u',Ç:'C',Ğ:'G',Ö:'O',Ş:'S',Ü:'U'})[c]);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+function raporExcel(R){
+  const wb=XLSX.utils.book_new(), kullan=new Set(), ad=s=>{let a=s.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,28).trim()||'Sayfa',n=a,i=2;while(kullan.has(n))n=a.slice(0,25)+' '+(i++);kullan.add(n);return n};
+  const oz=[[R.baslik],[R.alt||''],['Hazırlanma: '+new Date().toLocaleString('tr-TR')],[],...(R.ozet||[]).map(([a,b])=>[a,b])];
+  (R.listeler||[]).forEach(l=>{oz.push([],[l.baslik]);l.maddeler.forEach(m=>oz.push([m]))});
+  oz.push([],['Veri: '+veriTarihleri()]);
+  const w0=XLSX.utils.aoa_to_sheet(oz); w0['!cols']=[{wch:40},{wch:28}]; XLSX.utils.book_append_sheet(wb,w0,ad('Özet'));
+  R.bolumler.forEach(b=>{const a=[[b.baslik],[],b.kolon.map(k=>k.ad),...b.satir.map(s=>s.map((v,i)=>b.kolon[i].t==='metin'?(v==null?'':String(v)):(v==null||v===''?null:Math.round(+v*100)/100)))];
+    if(b.toplam)a.push(b.toplam.map((v,i)=>b.kolon[i].t==='metin'?(v==null?'':String(v)):(v==null||v===''?null:Math.round(+v*100)/100)));
+    if(b.not)a.push([],[b.not]);
+    const ws=XLSX.utils.aoa_to_sheet(a); ws['!cols']=b.kolon.map(k=>({wch:k.t==='metin'?Math.max(12,Math.min(48,k.ad.length+18)):Math.max(14,k.ad.length+2)}));
+    b.kolon.forEach((k,c)=>{if(k.t==='tl'||k.t==='yuzde')for(let r=3;r<a.length;r++){const ref=XLSX.utils.encode_cell({r,c});if(ws[ref]&&typeof ws[ref].v==='number')ws[ref].z=k.t==='tl'?'#,##0.00':'0.0'}});
+    XLSX.utils.book_append_sheet(wb,ws,ad(b.baslik))});
+  xlsxKaydet(wb,'SafePark '+R.baslik+' '+trTarih(isoBugun())+'.xlsx');
+}
+$('rKartlar').addEventListener('click',e=>{const b=e.target.closest('[data-rapor]'); if(b)raporAc(b.dataset.rapor)});
 
 // --- sekmeler
 function sekmeSec(ad){
-  $('gAlacak').hidden=ad!=='alacak'; $('gBorc').hidden=ad!=='borc';
+  $('gAlacak').hidden=ad!=='alacak'; $('gBorc').hidden=ad!=='borc'; $('gRapor').hidden=ad!=='rapor';
   document.querySelectorAll('.sekme button').forEach(b=>b.setAttribute('aria-selected',b.dataset.sekme===ad?'true':'false'));
   if(ad==='borc')borcCiz();
+  if(ad==='rapor')raporKartCiz();
 }
 document.querySelectorAll('.sekme button').forEach(b=>b.addEventListener('click',()=>sekmeSec(b.dataset.sekme)));
 
