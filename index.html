@@ -1622,6 +1622,51 @@ function raporSakinler(sec){
     ozet:[['Daire',String(new Set(L.map(r=>r.daire)).size)],['Malik',String(say('M'))],['Kiracı',String(say('K'))]].concat(hepsi?[['Eski malik',String(say('EM'))],['Eski kiracı',String(say('EK'))]]:[]).concat([['Telefonu olmayan',String(L.filter(r=>!r.tel).length)]]),
     bolumler,listeler:[{baslik:'Not',maddeler:["Liste Apsiyon'un bakiye listesindeki kayıtlardan oluşur; Apsiyon'da kaydı olmayan kişi burada görünmez.","Telefonu olmayan kayıtların numarası Apsiyon'da tamamlanmalı; borç bildirimleri bu kişilere gitmiyor."]}]};
 }
+// Gecikme kaybı: geciken paranın bankada vadeli mevduatta olsaydı getireceği net faiz (tahmini) + hukuki takip giderleri + icra tahsilatları
+function mevduatOrani(){
+  if(!BANKAY)return null; const H=BANKAY.veri.hareketler, O=[];
+  H.filter(h=>h.tutar<0&&/VADEL[İI] MEVDUAT A[ÇC]ILI[ŞS]/i.test(h.ac)).forEach(a=>{
+    const m=(a.ac.match(/VADE:?\s*(\d{2})(\d{2})(\d{2})/)||[]); if(!m.length)return;
+    const vade='20'+m[3]+'-'+m[2]+'-'+m[1], A=-a.tutar, d0=a.t.slice(0,10), gun=Math.round((new Date(vade)-new Date(d0))/864e5); if(gun<7||gun>400)return;
+    const f=H.filter(h=>h.t.slice(0,10)===vade&&h.tutar>0&&/KAPAMA/i.test(h.ac)&&Math.abs(h.tutar-A)>1&&h.tutar<A*0.2).reduce((s,h)=>s+h.tutar,0);
+    if(f>0)O.push({t:d0,oran:f/A*365/gun*100})});
+  O.sort((a,b)=>a.t.localeCompare(b.t)); const son=O.slice(-3); return son.length?{oran:son.reduce((s,x)=>s+x.oran,0)/son.length,adet:son.length}:null;
+}
+const HUK_DIGER=/EKOS[İI]STEM|OKES[İI]STEM|31224|[İI][ŞS] MAHKEMES|SAFE GRUP|SAFE B[İI]RL[İI]K|[İI]HTARNAME CEVABI/i;
+const HUK_SAKIN=/DA[İI]RE|[İI]HTAR MASRAF|[İI]CRA DOSYA|GEN(EL)?\.?\s*[İI]CRA|TET[İI]K|TAVA[SŞ]/i;
+function raporZarar(){
+  const mo=mevduatOrani(), oran=(mo?mo.oran:36)/100, satir=[]; let gec=0,ag=0,kayip=0,devir=0,taz=0;
+  DET.forEach((o,k)=>{const p=k.split('|'); let kk=0,g=0,gl=0,dv=0;
+    o.satir.forEach(x=>{if(!(x.kalan>0)||x._gun<=0)return; if(x.devreden){dv+=x.kalan;return} kk+=x.kalan*oran*x._gun/365; g+=x.kalan; gl+=x.kalan*x._gun});
+    if(g+dv<=ESIK)return; gec+=g+dv; ag+=gl; kayip+=kk; devir+=dv; taz+=o.taz||0;
+    satir.push([p[0],p[1],g+dv,dv||null,g?Math.round(gl/g):null,kk,o.taz||0,o.icraPay?'Var':'']);});
+  satir.sort((a,b)=>b[5]-a[5]||b[2]-a[2]);
+  const bolumler=[{baslik:'Kayıt bazında gecikme kaybı',kolon:[{ad:'Malik',t:'metin'},{ad:'Daire',t:'metin'},{ad:'Vadesi geçmiş',t:'tl'},{ad:'Bunun 2024 öncesi devri',t:'tl'},{ad:'Ortalama gecikme (gün)',t:'sayi'},{ad:'Faiz kaybı (tahmini)',t:'tl',sabit:1},{ad:'Apsiyon gecikme tazminatı',t:'tl'},{ad:'İcra',t:'metin'}],
+    satir,toplam:['Toplam',satir.length+' kayıt',gec,devir,gec-devir>0?Math.round(ag/(gec-devir)):null,kayip,taz,''],
+    not:`Faiz kaybı = her borç kalemi × yıllık %${pct(oran*100).replace('%','')} × vadeden bugüne geçen gün / 365. "2024 öncesi devir" kalemlerinin vadesi bilinmediği için kayba katılmadı (${tl(devir)}). İcra dosyasındaki borçlar dahildir.`}];
+  const ozet=[['Vadesi geçmiş alacak',tl(gec)],['Tutar ağırlıklı ortalama gecikme',gec-devir>0?Math.round(ag/(gec-devir))+' gün':'—'],['Bugüne kadarki faiz kaybı (tahmini)',tl(kayip)],['Her ay süren kayıp',tl(gec*oran/12)],['Apsiyon gecikme tazminatı',tl(taz)]];
+  const listeler=[];
+  if(BANKAY){
+    const H=BANKAY.veri.hareketler, giden=H.filter(h=>h.tutar<0&&/OYLUM|AVUKAT|ARABULUCU|[İI]CRA|ICRA|[İI]HTAR|B[İI]L[İI]RK[İI][ŞS]|KE[ŞS][İI]F/i.test(h.ac)&&!/EKOS[İI]STEM\s*PLUS YÖNET|EKOSİSTEMPLUS YÖNETİ/i.test(h.ac));
+    const sinif=a=>HUK_DIGER.test(a)?'Başka dosya':HUK_SAKIN.test(a)?'Sakin borcu takibi':'Belirsiz';
+    const gS=giden.map(h=>[trTarih(h.t.slice(0,10)),h.ac.replace(/^-\s*/,'').replace(/[A-ZÇĞİÖŞÜ .]+-IBAN MERKEZ SUB\//,'').slice(0,110),sinif(h.ac),-h.tutar]).sort((a,b)=>a[0].split('.').reverse().join('').localeCompare(b[0].split('.').reverse().join('')));
+    const gelen=H.filter(h=>h.tutar>0&&/OYLUM D[İI]LBER/i.test(h.ac)), cS=gelen.map(h=>[trTarih(h.t.slice(0,10)),h.ac.replace(/^.*?havale tutarı\s*-\s*/i,'').slice(0,90),h.tutar]);
+    const top=s=>topla(gS.filter(x=>x[2]===s),x=>x[3]), tS=top('Sakin borcu takibi'), tB=top('Belirsiz'), tD=top('Başka dosya'), tC=topla(cS,x=>x[2]);
+    ozet.push(['Hukuki takip gideri (sakin borcu)',tl(tS)],['Hukuki gider, dosyası belirsiz',tl(tB)],['İcra yoluyla tahsil edilen',tl(tC)]);
+    bolumler.push({baslik:'Bankadan ödenen avukat, icra ve arabuluculuk giderleri',kolon:[{ad:'Tarih',t:'metin',g:10},{ad:'Açıklama',t:'metin',g:56},{ad:'Sınıf',t:'metin',g:18},{ad:'Tutar',t:'tl',g:16}],satir:gS,toplam:['Toplam','','',topla(gS,x=>x[3])],
+      not:'Sınıf, banka açıklamasından otomatik çıkarıldı: "Başka dosya" sakin borcuyla ilgisiz davalardır (Ekosistem dosyası, iş mahkemesi, müteahhit davası, ihtarname cevabı). "Belirsiz" satırların hangi dosyaya ait olduğu avukattan teyit edilmeli. Ekosistem\'e yapılan borç ödemeleri gider sayılmadı.'});
+    bolumler.push({baslik:'İcra yoluyla tahsil edilenler (avukattan gelen)',kolon:[{ad:'Tarih',t:'metin',g:12},{ad:'Dosya',t:'metin',g:68},{ad:'Tutar',t:'tl',g:20}],satir:cS,toplam:['Toplam','',tC]});
+    listeler.push({baslik:'Değerlendirme',maddeler:[
+      `Vadesi geçmiş ${tl(gec)} zamanında ödenseydi sitenin vadeli mevduatında her ay yaklaşık ${tl(gec*oran/12)} net faiz getirecekti. Bugüne kadarki kayıp tahmini ${tl(kayip)}.`,
+      `Apsiyon'un hesapladığı gecikme tazminatı ${tl(taz)}. Bu, yönetim planı ve KMK m.20'ye göre (aylık %5) borçludan istenebilecek tutardır; tahsil edilirse faiz kaybını ${taz>=kayip?'karşılar':'kısmen karşılar'}.`,
+      `Bankadan ödenen hukuki giderlerin ${tl(tS)}'si sakin borçlarının takibi için. İcra yoluyla ${tl(tC)} tahsil edildi${tS?`; sakin dosyalarında her 1 TL gidere karşılık yaklaşık ${(tC/tS).toLocaleString('tr-TR',{maximumFractionDigits:1})} TL geri alındı`:''}.`,
+      tB?`${tl(tB)} tutarındaki gider "Belirsiz"; hangi dosyaya ait olduğu netleşirse bu hesap değişir.`:'',
+      `İcra masrafları ve avukatlık ücreti icra dosyasında borçluya yükletilir; tahsil edildikçe siteye geri döner. Bu yüzden hukuki giderin bir kısmı kalıcı zarar değildir.`].filter(Boolean)});
+  }
+  if(CARIY&&GIDERY){const h=borcHesap(), L=h.acik.filter(f=>/[İI]cra|Avukat|Arabulucu|Dava|Harç/i.test((f.gider||'')+' '+f.cari));
+    if(L.length)bolumler.push({baslik:'Henüz ödenmemiş hukuki giderler',kolon:[{ad:'Fatura tarihi',t:'metin',g:12},{ad:'Cari',t:'metin',g:24},{ad:'Açıklama',t:'metin',g:46},{ad:'Kalan',t:'tl',g:18}],satir:L.map(f=>[trTarih(f.tarih),f.cari,(f.aciklama||'').slice(0,110),f.odenecek]),toplam:['Toplam','','',topla(L,f=>f.odenecek)]});}
+  return {baslik:'Gecikmiş ödemelerden doğan zarar',alt:`Faiz kaybı için yıllık %${pct(oran*100).replace('%','')} net oran kullanıldı (${mo?'sitenin son '+mo.adet+' vadeli mevduatının ortalama net getirisi':'banka verisinde mevduat bulunamadı, varsayılan oran'}) · Detaylı Borç Listesi ${DETY.veri.tarih}`,ozet,bolumler,listeler};
+}
 function borcKatlari(){return D?D.kategoriler.map(ad=>({ad,n:D.kayitlar.filter(r=>r.k[ad]&&r.k[ad].kalan>0.005).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n):[]}
 function raporBorcDurumu(sec){
   const katlar=borcKatlari().map(x=>x.ad).filter(a=>!sec||a===sec), bolumler=[], ozet=[];
@@ -1640,6 +1685,7 @@ const RAPORLAR=[
   {id:'sakin',ad:'Sakin listesi',acik:'Daireye göre malik ve kiracılar: telefon, bakiye, icra ve fazla ödeme notuyla. Blok blok.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',secim:()=>[['','Güncel sakinler (malik ve kiracı)'],['hepsi','Tüm kayıtlar (eski malik ve kiracılar dahil)']],yap:raporSakinler},
   {id:'borcDurum',ad:'Borç durumu listesi',acik:'Gider kalemine göre borcu olanlar: aidat borcu olanlar, elektrik borcu olanlar gibi. Tek kalem ya da hepsi.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',secim:()=>[['','Tüm kalemler']].concat(borcKatlari().map(x=>[x.ad,baslik(x.ad)+' ('+x.n+')'])),yap:raporBorcDurumu},
   {id:'kurul',ad:'Yönetim kurulu özeti',acik:'Alacak, vade, icra ve sitenin borçları tek sayfada; değerlendirme ve dikkat edilecekler ile.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',yap:raporKurul},
+  {id:'zarar',ad:'Gecikmiş ödemelerden doğan zarar',acik:'Geciken paranın mevduatta getireceği faiz kaybı, Apsiyon gecikme tazminatı, avukat ve icra giderleri, icra ile geri alınanlar.',gerek:()=>DET?'':'Bakiye listesiyle aynı günün Detaylı Borç Listesi gerekli',yap:raporZarar},
   {id:'alacakYas',ad:'Alacak yaşlandırma',acik:'Sakin borçlarının vadesinden bu yana geçen süreye göre dağılımı, kayıt bazında.',gerek:()=>DET?'':'Bakiye listesiyle aynı günün Detaylı Borç Listesi gerekli',yap:raporAlacakYas},
   {id:'borcYas',ad:'Borç yaşlandırma',acik:'Sitenin tedarikçilere açık faturalarının vadeye göre dağılımı, cari bazında.',gerek:()=>CARIY&&GIDERY?'':'Cari hesap listesi ve gider faturaları gerekli',yap:raporBorcYas},
   {id:'tahsilat',ad:'Tahsilat özeti',acik:'Gider kalemi ve blok bazında tahakkuk, tahsilat ve kalan alacak.',gerek:()=>D?'':'Bakiye listesi yüklenmemiş',yap:raporTahsilat},
